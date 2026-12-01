@@ -2,6 +2,7 @@
 import argparse
 import json
 import time
+import math
 from pathlib import Path
 import urllib.request
 import urllib.error
@@ -9,6 +10,21 @@ from urllib.parse import urlsplit
 from urllib.parse import urlencode, quote
 from jsonschema import Draft4Validator
 from jsonschema.exceptions import SchemaError
+
+
+def strict_json(raw):
+    def pairs(items):
+        result = {}
+        for key, value in items:
+            if key in result: raise ValueError('Duplicate JSON key')
+            result[key] = value
+        return result
+    def constant(value): raise ValueError('Non-finite JSON number')
+    def number(value):
+        result = float(value)
+        if not math.isfinite(result): raise ValueError('Non-finite JSON number')
+        return result
+    return json.loads(raw, object_pairs_hook=pairs, parse_constant=constant, parse_float=number)
 
 
 def supported_schema(schema):
@@ -126,7 +142,7 @@ def execute(plan, base_url, approved=False, timeout=3):
     for index, case in enumerate(plan['cases'],1):
         started=time.monotonic()
         identity={'case_id':f'case-{index:03d}', 'method':'GET', 'path':case.get('path_template','[redacted path]'), 'expected_statuses':case['expected_statuses'], 'reproduce':'Regenerate from the local spec; run only this reviewed case with the same authorized base URL. Parameter values are intentionally omitted.'}
-        if case['method']!='GET' or not case['path'].startswith('/') or case['path'].startswith('//'):
+        if case['method']!='GET' or not case['path'].startswith('/') or case['path'].startswith('//') or any(c in case['path'] for c in ('?','#','\\','\r','\n')):
             raise ValueError('Unsupported executable case')
         try:
             try:
@@ -146,7 +162,7 @@ def execute(plan, base_url, approved=False, timeout=3):
                         if len(raw)>1048576: errors.append('Response exceeds 1 MiB')
                         else:
                             try:
-                                body=json.loads(raw.decode('utf-8'))
+                                body=strict_json(raw.decode('utf-8'))
                                 errors.extend({'code':'schema_mismatch','validator':e.validator,'instance_depth':len(e.path),'schema_depth':len(e.schema_path)} for e in Draft4Validator(schema).iter_errors(body))
                             except (ValueError,UnicodeError): errors.append('Invalid JSON response')
             verdict = 'observed' if case.get('kind')=='exploratory' else 'passed' if status in case['expected_statuses'] and not errors else 'failed'
@@ -165,12 +181,16 @@ def main():
     parser.add_argument('--export-pytest',help='Write a portable test file; no execution')
     args=parser.parse_args()
     try:
-        plan=generate(json.loads(Path(args.spec).read_text(encoding='utf-8')))
+        with Path(args.spec).open('rb') as stream:
+            raw_spec=stream.read(2097153)
+        if len(raw_spec)>2097152: raise ValueError('Specification exceeds 2 MiB')
+        plan=generate(strict_json(raw_spec.decode('utf-8')))
         if args.export_pytest:
             if Path(args.export_pytest).resolve()==Path(args.spec).resolve(): raise ValueError('Cannot overwrite specification')
             if args.base_url: raise ValueError('Export and execution are separate operations')
             source = "import json, os\nfrom pathlib import Path\nimport importlib.util\nimport pytest\nmodule_path = Path(os.environ['API_REGRESSION_SCRIPT'])\nspec = importlib.util.spec_from_file_location('runner', module_path)\nrunner = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(runner)\nPLAN = json.loads("+repr(json.dumps(plan))+ ")\n@pytest.mark.parametrize('case', PLAN['cases'])\ndef test_contract(case):\n    if case.get('kind') == 'exploratory': pytest.skip('Exploratory case has no exact oracle')\n    if os.environ.get('API_REGRESSION_APPROVED') != '1': pytest.skip('Explicit read-only approval required')\n    report = runner.execute({'cases':[case], 'skipped':[]}, os.environ['API_REGRESSION_BASE_URL'], True)\n    assert report['results'][0]['verdict'] == 'passed', report\n"
-            Path(args.export_pytest).write_text(source,encoding='utf-8')
+            with Path(args.export_pytest).open('x',encoding='utf-8') as stream:
+                stream.write(source)
         report=execute(plan,args.base_url,args.approve_read_only,args.timeout) if args.base_url else plan
         print(json.dumps(report,ensure_ascii=False,indent=2))
         return 1 if any(r['verdict'] in ('failed','error') for r in report.get('results',[])) else 0
