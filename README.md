@@ -63,3 +63,9 @@ passed 为契约通过，failed 为状态/响应不匹配，error 为请求失�
 ## Release v0.1.0 / 发布版本
 
 MIT licensed. [Installation and complete demo / 安装与完整演示](docs/INSTALLATION.md). Run `python scripts/demo.py`. Platform indexing and Agent auto-activation are not certified by local checks.
+
+## v0.1.1 — 2026-12-01
+
+Strict duplicate-key/nonfinite-number parsing for specification and responses; 2 MiB specification cap; exclusive pytest export; rejects embedded query/fragment/control characters in execution paths. / 规范与响应严格解析，规范大小限制，导出不覆盖已有文件，执行路径检查。
+
+Latest local regression: 13 test methods passed. [Evidence](evals/hardening-2026-12-01.json). Earlier test counts and installation records refer to v0.1.0; its ZIP and pinned commits remain unchanged. These fixes do not establish complete resource isolation or independent Agent accuracy. / 旧安装记录与归档仍属于 v0.1.0，本次不宣称边界穷尽或独立 Agent 效果。
