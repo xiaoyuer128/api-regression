@@ -1,0 +1,6 @@
+{
+  "date": "2026-12-01",
+  "python": "3.11.11 | packaged by Anaconda, Inc. | (main, Dec 11 2024, 16:34:19) [MSC v.1929 64 bit (AMD64)]",
+  "exit_code": 0,
+  "output": "test_authorization_and_host (test_api_regression.Tests.test_authorization_and_host) ... ok\ntest_live_server (test_api_regression.Tests.test_live_server) ... ok\ntest_plan (test_api_regression.Tests.test_plan) ... ok\ntest_skip (test_api_regression.Tests.test_skip) ... ok\ntest_version (test_api_regression.Tests.test_version) ... ok\ntest_demo_and_redaction (test_demo.DemoTests.test_demo_and_redaction) ... ok\ntest_generated_pytest_and_body (test_extended.Extended.test_generated_pytest_and_body) ... ok\ntest_limits (test_extended.Extended.test_limits) ... ok\ntest_parameters (test_extended.Extended.test_parameters) ... ok\ntest_path_override (test_extended.Extended.test_path_override) ... ok\ntest_skip_unsupported_schema (test_extended.Extended.test_skip_unsupported_schema) ... ok\ntest_no_embedded_query (test_hardening.Hardening.test_no_embedded_query) ... ok\ntest_strict_json (test_hardening.Hardening.test_strict_json) ... ok\n\n----------------------------------------------------------------------\nRan 13 tests in 4.634s\n\nOK\n"
+}
